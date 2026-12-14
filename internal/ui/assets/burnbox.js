@@ -112,9 +112,26 @@ function baseURL() {
   return u.href;
 }
 
-// inFrameDoc is true when the page runs in a srcdoc/about: frame, where
-// there is no real URL and no fragment, so links must open top-level.
-const inFrameDoc = !/^https?:$/.test(location.protocol);
+// framed is true when the page runs inside any frame (srcdoc, about:,
+// or a normal https page embedded by a host such as an MCP App). A plain
+// link there would try to navigate the frame, which hosts often block.
+let framed;
+try { framed = window.top !== window.self; } catch (e) { framed = true; }
+
+// openLink opens url outside the frame. In an MCP App host it asks the
+// host to open the link (ui/open-link). The anchor also has
+// target="_blank", so a host without that method still gets a new tab.
+function openLink(url, ev) {
+  if (!framed) return;
+  try {
+    window.parent.postMessage({
+      jsonrpc: "2.0",
+      id: "burnbox-open-" + Date.now(),
+      method: "ui/open-link",
+      params: { url: url },
+    }, "*");
+  } catch (e) { /* fall through to the default _blank action */ }
+}
 
 // copyText copies text to the clipboard. It tries the async Clipboard
 // API first, then falls back to selecting el and execCommand("copy"),
@@ -155,8 +172,9 @@ async function doCreate() {
     const url = base + "#" + id + "." + key;
     const recipe = base + "r/" + id + "#" + key;
     $("link").textContent = url;
-    $("rlink").innerHTML = '<a href="' + recipe + '"' +
-      (inFrameDoc ? ' target="_blank" rel="noopener"' : "") + '>terminal recipe</a>';
+    $("rlink").innerHTML = '<a href="' + recipe +
+      '" target="_blank" rel="noopener">terminal recipe</a>';
+    $("rlink").firstChild.onclick = (ev) => openLink(recipe, ev);
     $("copy").onclick = () => {
       const btn = $("copy");
       const flash = (msg, ok) => {

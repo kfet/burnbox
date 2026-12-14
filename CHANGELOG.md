@@ -6,6 +6,16 @@ follow semantic versioning once it reaches 1.0.
 
 ## [Unreleased]
 
+## [0.1.18] - 2026-12-14
+
+### Fixed
+- The "terminal recipe" link works inside an https page that a host
+  embeds in an iframe (e.g. an MCP App in Claude Desktop). Frame
+  detection now uses `window.top !== window.self`, not the URL
+  protocol. The link always has `target="_blank"`, and in a frame it
+  also asks the host to open it with the MCP Apps `ui/open-link`
+  request.
+
 ## [0.1.17] - 2026-11-22
 
 ### Changed
